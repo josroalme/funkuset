@@ -1,0 +1,703 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2709
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 <!DOCTYPE html>\
+<html lang="es">\
+<head>\
+    <meta charset="UTF-8">\
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">\
+    <title>Gestor de Setlists - FUNK U</title>\
+    <script src="https://cdn.tailwindcss.com"></script>\
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>\
+    <link rel="preconnect" href="https://fonts.googleapis.com">\
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">\
+    <!-- Chosen Palette: FUNK U Logo (Pink, Blue, Black, White) -->\
+    <!-- Application Structure Plan: A tabbed, single-page application. A main navigation bar allows switching between two views: "Setlists" and "Repertorio" (Song Database). The "Setlists" view is the default dashboard, showing the three setlist cards for at-a-glance concert planning. The "Repertorio" view provides a dedicated, full-width screen for managing the entire song database, offering the "global view" requested. This separation of concerns (planning vs. management) creates a more organized and task-focused user experience. -->\
+    <!-- Visualization & Content Choices: The "Repertorio" view uses a full-width interactive HTML table to display the song database, now including an "Artist" and "Status" column. The "Setlists" view retains the three-card layout with donut charts for visual feedback on duration. The "Artist" and "Status" fields are added to the song creation/editing modal and the final printable setlist view. The color scheme is customized to match the band's branding. Setlist cards now have editable names and the song lists are reorderable via drag-and-drop and are automatically numbered. New features include autofill for song duration on known songs and a lyrics lookup modal that fetches data from a public API. Form fields are no longer required. -->\
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->\
+    <style>\
+        body \{\
+            font-family: 'Roboto', sans-serif;\
+            background-color: #f0f0f0;\
+            color: #333;\
+        \}\
+        h1, h2, h3, .nav-btn, .btn \{\
+            font-family: 'Bebas Neue', sans-serif;\
+            letter-spacing: 1px;\
+        \}\
+        .modal-overlay \{\
+            transition: opacity 0.3s ease;\
+        \}\
+        .modal-content \{\
+            transition: transform 0.3s ease;\
+        \}\
+        .btn \{\
+            transition: background-color 0.2s ease, transform 0.2s ease;\
+        \}\
+        .btn:hover \{\
+            transform: translateY(-2px);\
+        \}\
+        .card \{\
+            background-color: #ffffff;\
+            border: 1px solid #ddd;\
+        \}\
+        .table-header \{\
+            background-color: #f9f9f9;\
+            border-bottom: 2px solid #ddd;\
+        \}\
+        .table-row:nth-child(even) \{\
+            background-color: #f9f9f9;\
+        \}\
+        .table-row:hover \{\
+            background-color: #eef;\
+        \}\
+        .chart-container \{\
+            position: relative;\
+            width: 100%;\
+            max-width: 120px;\
+            height: 120px;\
+            margin-left: auto;\
+            margin-right: auto;\
+        \}\
+        .nav-btn \{\
+            border-color: #ddd;\
+        \}\
+        .nav-btn.active \{\
+            background-color: #ff007f;\
+            color: white;\
+            border-color: #ff007f;\
+        \}\
+        .main-action-btn \{\
+            background-color: #ff007f;\
+        \}\
+        .main-action-btn:hover \{\
+            background-color: #e60072;\
+        \}\
+        .setlist-song \{\
+            cursor: grab;\
+            user-select: none;\
+        \}\
+        .setlist-song:active \{\
+            cursor: grabbing;\
+        \}\
+        .dragging \{\
+            opacity: 0.5;\
+            background: #cde;\
+        \}\
+        .drag-over \{\
+            border-top: 2px solid #00aaff;\
+        \}\
+    </style>\
+</head>\
+<body class="p-4 sm:p-6 md:p-8">\
+\
+    <div class="max-w-7xl mx-auto">\
+        <header class="mb-8 text-center">\
+            <h1 class="text-5xl font-bold text-neutral-800">Gestor de Setlists</h1>\
+            <p class="text-xl text-neutral-600 mt-2 font-['Bebas_Neue'] tracking-wider">FUNK U</p>\
+        </header>\
+\
+        <nav class="flex justify-center mb-8">\
+            <div class="flex border border-stone-300 rounded-lg p-1 bg-white/50">\
+                <button id="nav-setlists" class="nav-btn btn active py-2 px-6 rounded-md text-lg">Setlists</button>\
+                <button id="nav-repertorio" class="nav-btn btn py-2 px-6 rounded-md text-lg">Repertorio</button>\
+            </div>\
+        </nav>\
+\
+        <main>\
+            <div id="setlists-view">\
+                <div id="setlists-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">\
+                    <div id="setlist-1-card" class="card rounded-lg shadow-md p-4 flex flex-col">\
+                        <input type="text" class="setlist-name-input text-3xl font-bold mb-3 text-center bg-transparent focus:bg-gray-100 rounded-md" value="Setlist 1" data-setlist-id="1">\
+                        <div class="chart-container mb-3">\
+                            <canvas id="setlist-1-chart"></canvas>\
+                        </div>\
+                        <p class="text-center font-semibold text-lg mb-3" id="total-duration-1">Duraci\'f3n Total: 00:00</p>\
+                        <ol id="setlist-1-list" class="list-decimal list-inside space-y-1 text-neutral-700 mb-4 flex-grow h-48 overflow-y-auto" data-setlist-id="1">\
+                            <li class="italic text-center list-none">A\'f1ade canciones desde el Repertorio.</li>\
+                        </ol>\
+                        <div class="flex justify-center mt-auto">\
+                            <button class="print-btn btn bg-stone-500 hover:bg-stone-600 text-white font-bold py-2 px-4 rounded-lg text-lg" data-setlist-id="1">\uc0\u55357 \u56744 \u65039  Imprimir</button>\
+                        </div>\
+                    </div>\
+                    <div id="setlist-2-card" class="card rounded-lg shadow-md p-4 flex flex-col">\
+                        <input type="text" class="setlist-name-input text-3xl font-bold mb-3 text-center bg-transparent focus:bg-gray-100 rounded-md" value="Setlist 2" data-setlist-id="2">\
+                        <div class="chart-container mb-3">\
+                            <canvas id="setlist-2-chart"></canvas>\
+                        </div>\
+                        <p class="text-center font-semibold text-lg mb-3" id="total-duration-2">Duraci\'f3n Total: 00:00</p>\
+                        <ol id="setlist-2-list" class="list-decimal list-inside space-y-1 text-neutral-700 mb-4 flex-grow h-48 overflow-y-auto" data-setlist-id="2">\
+                             <li class="italic text-center list-none">A\'f1ade canciones desde el Repertorio.</li>\
+                        </ol>\
+                        <div class="flex justify-center mt-auto">\
+                            <button class="print-btn btn bg-stone-500 hover:bg-stone-600 text-white font-bold py-2 px-4 rounded-lg text-lg" data-setlist-id="2">\uc0\u55357 \u56744 \u65039  Imprimir</button>\
+                        </div>\
+                    </div>\
+                    <div id="setlist-3-card" class="card rounded-lg shadow-md p-4 flex flex-col">\
+                        <input type="text" class="setlist-name-input text-3xl font-bold mb-3 text-center bg-transparent focus:bg-gray-100 rounded-md" value="Setlist 3" data-setlist-id="3">\
+                        <div class="chart-container mb-3">\
+                            <canvas id="setlist-3-chart"></canvas>\
+                        </div>\
+                        <p class="text-center font-semibold text-lg mb-3" id="total-duration-3">Duraci\'f3n Total: 00:00</p>\
+                        <ol id="setlist-3-list" class="list-decimal list-inside space-y-1 text-neutral-700 mb-4 flex-grow h-48 overflow-y-auto" data-setlist-id="3">\
+                             <li class="italic text-center list-none">A\'f1ade canciones desde el Repertorio.</li>\
+                        </ol>\
+                        <div class="flex justify-center mt-auto">\
+                            <button class="print-btn btn bg-stone-500 hover:bg-stone-600 text-white font-bold py-2 px-4 rounded-lg text-lg" data-setlist-id="3">\uc0\u55357 \u56744 \u65039  Imprimir</button>\
+                        </div>\
+                    </div>\
+                </div>\
+            </div>\
+\
+            <div id="repertorio-view" class="hidden">\
+                <div class="card rounded-lg shadow-md p-6">\
+                    <div class="flex justify-between items-center mb-4">\
+                        <h2 class="text-4xl font-bold">Base de Datos de Canciones</h2>\
+                        <button id="add-song-btn" class="btn main-action-btn text-white font-bold py-2 px-4 rounded-lg shadow-sm text-lg">\
+                            A\'f1adir Canci\'f3n\
+                        </button>\
+                    </div>\
+                    <div class="overflow-x-auto">\
+                        <table class="w-full text-sm text-left">\
+                            <thead class="table-header">\
+                                <tr>\
+                                    <th class="p-3 text-base">Estatus</th>\
+                                    <th class="p-3 text-base">T\'edtulo</th>\
+                                    <th class="p-3 text-base">Artista</th>\
+                                    <th class="p-3 text-base">Duraci\'f3n</th>\
+                                    <th class="p-3 text-base">Afinaci\'f3n</th>\
+                                    <th class="p-3 text-center text-base">Set 1</th>\
+                                    <th class="p-3 text-center text-base">Set 2</th>\
+                                    <th class="p-3 text-center text-base">Set 3</th>\
+                                    <th class="p-3 text-center text-base">Acciones</th>\
+                                </tr>\
+                            </thead>\
+                            <tbody id="song-database-body">\
+                            </tbody>\
+                        </table>\
+                    </div>\
+                </div>\
+            </div>\
+        </main>\
+    </div>\
+\
+    <div id="song-modal" class="modal-overlay fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden opacity-0">\
+        <div class="modal-content bg-white rounded-lg shadow-xl p-8 w-full max-w-md transform -translate-y-10">\
+            <h2 id="modal-title" class="text-3xl font-bold mb-6">A\'f1adir Nueva Canci\'f3n</h2>\
+            <form id="song-form">\
+                <input type="hidden" id="song-id">\
+                <div class="mb-4">\
+                    <label for="title" class="block text-sm font-medium mb-1">T\'edtulo de la Canci\'f3n</label>\
+                    <input type="text" id="title" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-pink-500 focus:border-pink-500">\
+                </div>\
+                <div class="mb-4">\
+                    <label for="artist" class="block text-sm font-medium mb-1">Artista</label>\
+                    <input type="text" id="artist" placeholder="Ej: AC/DC, Original" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-pink-500 focus:border-pink-500">\
+                </div>\
+                <div class="mb-4">\
+                    <label for="duration" class="block text-sm font-medium mb-1">Duraci\'f3n (mm:ss)</label>\
+                    <input type="text" id="duration" placeholder="Ej: 03:45" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-pink-500 focus:border-pink-500">\
+                </div>\
+                <div class="mb-4">\
+                    <label for="tuning" class="block text-sm font-medium mb-1">Afinaci\'f3n</label>\
+                    <input type="text" id="tuning" placeholder="Ej: Est\'e1ndar E, Drop D" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-pink-500 focus:border-pink-500">\
+                </div>\
+                <div class="mb-6">\
+                    <label for="status" class="block text-sm font-medium mb-1">Estatus</label>\
+                    <select id="status" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-pink-500 focus:border-pink-500">\
+                        <option value="green">Lista (Verde)</option>\
+                        <option value="yellow">En Ensayo (Amarillo)</option>\
+                        <option value="red">Nueva (Rojo)</option>\
+                    </select>\
+                </div>\
+                <div class="flex justify-end space-x-4">\
+                    <button type="button" id="cancel-btn" class="btn bg-gray-300 hover:bg-gray-400 text-black font-bold py-2 px-4 rounded-lg text-lg">Cancelar</button>\
+                    <button type="submit" class="btn main-action-btn text-white font-bold py-2 px-4 rounded-lg text-lg">Guardar</button>\
+                </div>\
+            </form>\
+        </div>\
+    </div>\
+\
+    <div id="lyrics-modal" class="modal-overlay fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden opacity-0">\
+        <div class="modal-content bg-white rounded-lg shadow-xl p-8 w-full max-w-2xl transform -translate-y-10 flex flex-col" style="max-height: 80vh;">\
+            <h2 id="lyrics-modal-title" class="text-3xl font-bold mb-4">Letra de la Canci\'f3n</h2>\
+            <pre id="lyrics-content" class="flex-grow overflow-y-auto whitespace-pre-wrap text-sm bg-gray-50 p-4 rounded-md"></pre>\
+            <div class="flex justify-end mt-6">\
+                 <button type="button" id="lyrics-cancel-btn" class="btn bg-gray-300 hover:bg-gray-400 text-black font-bold py-2 px-4 rounded-lg text-lg">Cerrar</button>\
+            </div>\
+        </div>\
+    </div>\
+\
+    <script>\
+        document.addEventListener('DOMContentLoaded', () => \{\
+            let songs = [\
+                \{ id: 1, title: 'Coraz\'f3n de Metal', artist: 'Original', duration: '03:45', tuning: 'Est\'e1ndar E', status: 'green' \},\
+                \{ id: 2, title: 'Noche sin Final', artist: 'Original', duration: '04:15', tuning: 'Drop D', status: 'green' \},\
+                \{ id: 3, title: 'Furia en la Ciudad', artist: 'Original', duration: '02:50', tuning: 'Est\'e1ndar E', status: 'yellow' \},\
+                \{ id: 4, title: 'Balada del Perdedor', artist: 'Original', duration: '05:30', tuning: 'Eb', status: 'green' \},\
+                \{ id: 5, title: 'Highway to Hell', artist: 'AC/DC', duration: '03:28', tuning: 'Est\'e1ndar E', status: 'green' \},\
+                \{ id: 6, title: 'Luna de Ne\'f3n', artist: 'Original', duration: '04:05', tuning: 'Lenta', status: 'red' \},\
+            ];\
+\
+            let setlistData = \{\
+                1: \{ name: 'Setlist 1', songIds: [1, 2, 4] \},\
+                2: \{ name: 'Setlist 2', songIds: [3, 6, 5] \},\
+                3: \{ name: 'Setlist 3', songIds: [2, 4, 5] \}\
+            \};\
+\
+            const knownSongs = \{\
+                'AC/DC': \{ 'Highway to Hell': '03:28' \},\
+                'Guns N\\' Roses': \{ 'Sweet Child O\\' Mine': '05:56' \},\
+                'Nirvana': \{ 'Smells Like Teen Spirit': '05:01' \}\
+            \};\
+\
+            const songDatabaseBody = document.getElementById('song-database-body');\
+            const addSongBtn = document.getElementById('add-song-btn');\
+            \
+            const songModal = document.getElementById('song-modal');\
+            const songModalContent = songModal.querySelector('.modal-content');\
+            const cancelBtn = document.getElementById('cancel-btn');\
+            const songForm = document.getElementById('song-form');\
+            const modalTitle = document.getElementById('modal-title');\
+            \
+            const lyricsModal = document.getElementById('lyrics-modal');\
+            const lyricsModalContent = lyricsModal.querySelector('.modal-content');\
+            const lyricsCancelBtn = document.getElementById('lyrics-cancel-btn');\
+            const lyricsModalTitle = document.getElementById('lyrics-modal-title');\
+            const lyricsContent = document.getElementById('lyrics-content');\
+\
+            const setlistsContainer = document.getElementById('setlists-container');\
+            \
+            const navSetlists = document.getElementById('nav-setlists');\
+            const navRepertorio = document.getElementById('nav-repertorio');\
+            const setlistsView = document.getElementById('setlists-view');\
+            const repertorioView = document.getElementById('repertorio-view');\
+\
+            const setlistCharts = \{\};\
+            let draggedItem = null;\
+\
+            const switchView = (viewToShow) => \{\
+                if (viewToShow === 'setlists') \{\
+                    setlistsView.classList.remove('hidden');\
+                    repertorioView.classList.add('hidden');\
+                    navSetlists.classList.add('active');\
+                    navRepertorio.classList.remove('active');\
+                \} else \{\
+                    setlistsView.classList.add('hidden');\
+                    repertorioView.classList.remove('hidden');\
+                    navSetlists.classList.remove('active');\
+                    navRepertorio.classList.add('active');\
+                \}\
+            \};\
+            \
+            navSetlists.addEventListener('click', () => switchView('setlists'));\
+            navRepertorio.addEventListener('click', () => switchView('repertorio'));\
+\
+            const openModal = (modal, content) => \{\
+                modal.classList.remove('hidden');\
+                setTimeout(() => \{\
+                    modal.classList.remove('opacity-0');\
+                    content.classList.remove('-translate-y-10');\
+                \}, 10);\
+            \};\
+\
+            const closeModal = (modal, content) => \{\
+                modal.classList.add('opacity-0');\
+                content.classList.add('-translate-y-10');\
+                setTimeout(() => \{\
+                    modal.classList.add('hidden');\
+                \}, 300);\
+            \};\
+\
+            const durationToSeconds = (duration) => \{\
+                if (!duration) return 0;\
+                const parts = duration.split(':');\
+                if (parts.length !== 2) return 0;\
+                const [minutes, seconds] = parts.map(Number);\
+                if (isNaN(minutes) || isNaN(seconds)) return 0;\
+                return (minutes * 60) + seconds;\
+            \};\
+\
+            const secondsToDuration = (totalSeconds) => \{\
+                const minutes = Math.floor(totalSeconds / 60);\
+                const seconds = totalSeconds % 60;\
+                return `$\{String(minutes).padStart(2, '0')\}:$\{String(seconds).padStart(2, '0')\}`;\
+            \};\
+            \
+            const getStatusColorClass = (status) => \{\
+                switch (status) \{\
+                    case 'green': return 'bg-green-500';\
+                    case 'yellow': return 'bg-yellow-400';\
+                    case 'red': return 'bg-red-500';\
+                    default: return 'bg-gray-400';\
+                \}\
+            \};\
+\
+            const renderSongs = () => \{\
+                songDatabaseBody.innerHTML = '';\
+                songs.forEach(song => \{\
+                    const row = document.createElement('tr');\
+                    row.className = 'table-row border-b border-gray-200';\
+                    const statusColorClass = getStatusColorClass(song.status);\
+                    \
+                    const isChecked = (setlistId) => setlistData[setlistId].songIds.includes(song.id);\
+\
+                    row.innerHTML = `\
+                        <td class="p-3 text-center">\
+                            <span class="h-4 w-4 rounded-full inline-block $\{statusColorClass\}" title="$\{song.status\}"></span>\
+                        </td>\
+                        <td class="p-3 font-medium">$\{song.title || ''\}</td>\
+                        <td class="p-3">$\{song.artist || ''\}</td>\
+                        <td class="p-3">$\{song.duration || ''\}</td>\
+                        <td class="p-3">$\{song.tuning || ''\}</td>\
+                        <td class="p-3 text-center"><input type="checkbox" data-song-id="$\{song.id\}" data-setlist-id="1" class="setlist-checkbox h-5 w-5 text-pink-600 focus:ring-pink-500 border-gray-300 rounded" $\{isChecked(1) ? 'checked' : ''\}></td>\
+                        <td class="p-3 text-center"><input type="checkbox" data-song-id="$\{song.id\}" data-setlist-id="2" class="setlist-checkbox h-5 w-5 text-pink-600 focus:ring-pink-500 border-gray-300 rounded" $\{isChecked(2) ? 'checked' : ''\}></td>\
+                        <td class="p-3 text-center"><input type="checkbox" data-song-id="$\{song.id\}" data-setlist-id="3" class="setlist-checkbox h-5 w-5 text-pink-600 focus:ring-pink-500 border-gray-300 rounded" $\{isChecked(3) ? 'checked' : ''\}></td>\
+                        <td class="p-3 text-center">\
+                            <button class="lyrics-btn text-purple-600 hover:text-purple-800" data-artist="$\{song.artist\}" data-title="$\{song.title\}">\uc0\u55356 \u57269 </button>\
+                            <button class="edit-btn text-blue-600 hover:text-blue-800 ml-2" data-song-id="$\{song.id\}">\uc0\u9999 \u65039 </button>\
+                            <button class="delete-btn text-red-600 hover:text-red-800 ml-2" data-song-id="$\{song.id\}">\uc0\u55357 \u56785 \u65039 </button>\
+                        </td>\
+                    `;\
+                    songDatabaseBody.appendChild(row);\
+                \});\
+                renderAllSetlists();\
+            \};\
+            \
+            const createOrUpdateChart = (setlistId, durationSeconds) => \{\
+                const ctx = document.getElementById(`setlist-$\{setlistId\}-chart`).getContext('2d');\
+                const maxDuration = 45 * 60; // 45 minutes\
+                const data = \{\
+                    datasets: [\{\
+                        data: [durationSeconds, Math.max(0, maxDuration - durationSeconds)],\
+                        backgroundColor: ['#ff007f', '#e0e0e0'],\
+                        borderWidth: 0,\
+                        hoverBackgroundColor: ['#e60072', '#d0d0d0']\
+                    \}]\
+                \};\
+\
+                if (setlistCharts[setlistId]) \{\
+                    setlistCharts[setlistId].data.datasets[0].data = data.datasets[0].data;\
+                    setlistCharts[setlistId].update();\
+                \} else \{\
+                    setlistCharts[setlistId] = new Chart(ctx, \{\
+                        type: 'doughnut',\
+                        data: data,\
+                        options: \{\
+                            responsive: true,\
+                            maintainAspectRatio: false,\
+                            cutout: '75%',\
+                            plugins: \{\
+                                legend: \{ display: false \},\
+                                tooltip: \{ enabled: false \}\
+                            \},\
+                            animation: \{ duration: 500 \}\
+                        \}\
+                    \});\
+                \}\
+            \};\
+\
+            const renderSetlist = (setlistId) => \{\
+                const list = document.getElementById(`setlist-$\{setlistId\}-list`);\
+                const durationEl = document.getElementById(`total-duration-$\{setlistId\}`);\
+                \
+                const setlistSongs = setlistData[setlistId].songIds.map(id => songs.find(s => s.id === id));\
+                list.innerHTML = '';\
+\
+                if (setlistSongs.length === 0) \{\
+                    list.innerHTML = '<li class="italic text-center list-none">A\'f1ade canciones desde el Repertorio.</li>';\
+                \} else \{\
+                    setlistSongs.forEach(song => \{\
+                        if(!song) return;\
+                        const li = document.createElement('li');\
+                        li.className = 'p-2 rounded-md setlist-song';\
+                        li.draggable = true;\
+                        li.dataset.songId = song.id;\
+                        li.textContent = `$\{song.title\} - $\{song.artist\} ($\{song.duration || 'N/A'\})`;\
+                        list.appendChild(li);\
+                    \});\
+                \}\
+                \
+                const totalSeconds = setlistSongs.reduce((acc, song) => acc + (song ? durationToSeconds(song.duration) : 0), 0);\
+                durationEl.textContent = `Duraci\'f3n Total: $\{secondsToDuration(totalSeconds)\}`;\
+                createOrUpdateChart(setlistId, totalSeconds);\
+            \};\
+            \
+            const renderAllSetlists = () => \{\
+                renderSetlist(1);\
+                renderSetlist(2);\
+                renderSetlist(3);\
+            \};\
+\
+            const autofillDuration = () => \{\
+                const artist = document.getElementById('artist').value;\
+                const title = document.getElementById('title').value;\
+                if (knownSongs[artist] && knownSongs[artist][title]) \{\
+                    document.getElementById('duration').value = knownSongs[artist][title];\
+                \}\
+            \};\
+\
+            document.getElementById('artist').addEventListener('blur', autofillDuration);\
+            document.getElementById('title').addEventListener('blur', autofillDuration);\
+\
+            addSongBtn.addEventListener('click', () => \{\
+                modalTitle.textContent = 'A\'f1adir Nueva Canci\'f3n';\
+                songForm.reset();\
+                document.getElementById('song-id').value = '';\
+                document.getElementById('status').value = 'red';\
+                openModal(songModal, songModalContent);\
+            \});\
+\
+            cancelBtn.addEventListener('click', () => closeModal(songModal, songModalContent));\
+            songModal.addEventListener('click', (e) => \{\
+                if (e.target === songModal) \{\
+                    closeModal(songModal, songModalContent);\
+                \}\
+            \});\
+            \
+            lyricsCancelBtn.addEventListener('click', () => closeModal(lyricsModal, lyricsModalContent));\
+            lyricsModal.addEventListener('click', (e) => \{\
+                if (e.target === lyricsModal) \{\
+                    closeModal(lyricsModal, lyricsModalContent);\
+                \}\
+            \});\
+\
+            songForm.addEventListener('submit', (e) => \{\
+                e.preventDefault();\
+                const id = document.getElementById('song-id').value;\
+                const songData = \{\
+                    title: document.getElementById('title').value,\
+                    artist: document.getElementById('artist').value,\
+                    duration: document.getElementById('duration').value,\
+                    tuning: document.getElementById('tuning').value,\
+                    status: document.getElementById('status').value,\
+                \};\
+\
+                if (id) \{\
+                    const index = songs.findIndex(s => s.id == id);\
+                    songs[index] = \{ ...songs[index], ...songData \};\
+                \} else \{\
+                    songData.id = songs.length > 0 ? Math.max(...songs.map(s => s.id)) + 1 : 1;\
+                    songs.push(songData);\
+                \}\
+\
+                renderSongs();\
+                closeModal(songModal, songModalContent);\
+            \});\
+\
+            songDatabaseBody.addEventListener('click', async (e) => \{\
+                const target = e.target;\
+                const songId = parseInt(target.closest('td').querySelector('[data-song-id]')?.dataset.songId);\
+                \
+                if (target.classList.contains('edit-btn')) \{\
+                    const song = songs.find(s => s.id == songId);\
+                    modalTitle.textContent = 'Editar Canci\'f3n';\
+                    document.getElementById('song-id').value = song.id;\
+                    document.getElementById('title').value = song.title;\
+                    document.getElementById('artist').value = song.artist;\
+                    document.getElementById('duration').value = song.duration;\
+                    document.getElementById('tuning').value = song.tuning;\
+                    document.getElementById('status').value = song.status;\
+                    openModal(songModal, songModalContent);\
+                \}\
+\
+                if (target.classList.contains('delete-btn')) \{\
+                    songs = songs.filter(s => s.id != songId);\
+                    Object.keys(setlistData).forEach(setlistId => \{\
+                        setlistData[setlistId].songIds = setlistData[setlistId].songIds.filter(id => id !== songId);\
+                    \});\
+                    renderSongs();\
+                \}\
+\
+                if (target.classList.contains('setlist-checkbox')) \{\
+                    const setlistId = parseInt(target.dataset.setlistId);\
+                    const songIdsInSetlist = setlistData[setlistId].songIds;\
+                    const songIndex = songIdsInSetlist.indexOf(songId);\
+\
+                    if (target.checked) \{\
+                        if (songIndex === -1) \{\
+                            songIdsInSetlist.push(songId);\
+                        \}\
+                    \} else \{\
+                        if (songIndex > -1) \{\
+                            songIdsInSetlist.splice(songIndex, 1);\
+                        \}\
+                    \}\
+                    renderAllSetlists();\
+                \}\
+\
+                if (target.classList.contains('lyrics-btn')) \{\
+                    const artist = target.dataset.artist;\
+                    const title = target.dataset.title;\
+                    lyricsModalTitle.textContent = `Letra de "$\{title\}"`;\
+                    lyricsContent.textContent = 'Cargando...';\
+                    openModal(lyricsModal, lyricsModalContent);\
+\
+                    try \{\
+                        const response = await fetch(`https://api.lyrics.ovh/v1/$\{encodeURIComponent(artist)\}/$\{encodeURIComponent(title)\}`);\
+                        if (!response.ok) \{\
+                           throw new Error('Letra no encontrada');\
+                        \}\
+                        const data = await response.json();\
+                        lyricsContent.textContent = data.lyrics || 'Letra no disponible.';\
+                    \} catch (error) \{\
+                        lyricsContent.textContent = 'No se pudo encontrar la letra para esta canci\'f3n.';\
+                    \}\
+                \}\
+            \});\
+\
+            setlistsContainer.addEventListener('input', (e) => \{\
+                if (e.target.classList.contains('setlist-name-input')) \{\
+                    const setlistId = e.target.dataset.setlistId;\
+                    setlistData[setlistId].name = e.target.value;\
+                \}\
+            \});\
+\
+            setlistsContainer.addEventListener('dragstart', (e) => \{\
+                if (e.target.classList.contains('setlist-song')) \{\
+                    draggedItem = e.target;\
+                    e.dataTransfer.setData('text/plain', e.target.dataset.songId);\
+                    setTimeout(() => e.target.classList.add('dragging'), 0);\
+                \}\
+            \});\
+\
+            setlistsContainer.addEventListener('dragend', (e) => \{\
+                if (draggedItem) \{\
+                    draggedItem.classList.remove('dragging');\
+                    draggedItem = null;\
+                \}\
+            \});\
+\
+            setlistsContainer.addEventListener('dragover', (e) => \{\
+                e.preventDefault();\
+                const list = e.target.closest('ol');\
+                if (!list) return;\
+\
+                const afterElement = getDragAfterElement(list, e.clientY);\
+                const currentDraggable = document.querySelector('.dragging');\
+                if (currentDraggable) \{\
+                    if (afterElement == null) \{\
+                        list.appendChild(currentDraggable);\
+                    \} else \{\
+                        list.insertBefore(currentDraggable, afterElement);\
+                    \}\
+                \}\
+            \});\
+\
+            function getDragAfterElement(container, y) \{\
+                const draggableElements = [...container.querySelectorAll('.setlist-song:not(.dragging)')];\
+\
+                return draggableElements.reduce((closest, child) => \{\
+                    const box = child.getBoundingClientRect();\
+                    const offset = y - box.top - box.height / 2;\
+                    if (offset < 0 && offset > closest.offset) \{\
+                        return \{ offset: offset, element: child \};\
+                    \} else \{\
+                        return closest;\
+                    \}\
+                \}, \{ offset: Number.NEGATIVE_INFINITY \}).element;\
+            \}\
+\
+            setlistsContainer.addEventListener('drop', (e) => \{\
+                e.preventDefault();\
+                const list = e.target.closest('ol');\
+                if (list && draggedItem) \{\
+                    const setlistId = list.dataset.setlistId;\
+                    const newOrderedIds = [...list.querySelectorAll('.setlist-song')].map(li => parseInt(li.dataset.songId));\
+                    setlistData[setlistId].songIds = newOrderedIds;\
+                    renderSetlist(setlistId);\
+                \}\
+            \});\
+\
+            setlistsContainer.addEventListener('click', (e) => \{\
+                const printButton = e.target.closest('.print-btn');\
+                if (printButton) \{\
+                    const setlistId = printButton.dataset.setlistId;\
+                    const setlist = setlistData[setlistId];\
+                    const setlistSongs = setlist.songIds.map(id => songs.find(s => s.id === id));\
+                    const totalSeconds = setlistSongs.reduce((acc, song) => acc + (song ? durationToSeconds(song.duration) : 0), 0);\
+                    const totalDuration = secondsToDuration(totalSeconds);\
+\
+                    const getStatusDot = (status) => \{\
+                        let color = '#9ca3af';\
+                        if (status === 'green') color = '#22c55e';\
+                        if (status === 'yellow') color = '#f59e0b';\
+                        if (status === 'red') color = '#ef4444';\
+                        return `<span style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background-color: $\{color\}; vertical-align: middle;"></span>`;\
+                    \};\
+\
+                    let printHtml = `\
+                        <!DOCTYPE html>\
+                        <html lang="es">\
+                        <head>\
+                            <title>$\{setlist.name\} para Imprimir</title>\
+                            <style>\
+                                body \{ font-family: 'Roboto', sans-serif; margin: 2rem; color: #333; \}\
+                                h2 \{ text-align: center; font-family: 'Bebas Neue', sans-serif; font-size: 2rem; font-weight: normal; margin-top: 0; margin-bottom: 2rem; \}\
+                                table \{ width: 100%; border-collapse: collapse; font-size: 0.9rem; \}\
+                                th, td \{ text-align: left; padding: 0.75rem; border-bottom: 1px solid #ddd; vertical-align: middle;\}\
+                                th \{ background-color: #f2f2f2; font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem; letter-spacing: 1px;\}\
+                                tr:nth-child(even) \{ background-color: #f9f9f9; \}\
+                                .print-button-container \{ text-align: center; margin-top: 2rem; \}\
+                                .print-button \{ font-family: 'Bebas Neue', sans-serif; font-size: 1.2rem; padding: 0.5rem 1rem; cursor: pointer; background-color: #00aaff; color: white; border: none; border-radius: 4px;\}\
+                                @media print \{\
+                                    .no-print \{ display: none; \}\
+                                \}\
+                            </style>\
+                        </head>\
+                        <body>\
+                            <h2>$\{setlist.name\} &nbsp; | &nbsp; Duraci\'f3n Total: $\{totalDuration\}</h2>\
+                            <table>\
+                                <thead>\
+                                    <tr>\
+                                        <th>#</th>\
+                                        <th>Estatus</th>\
+                                        <th>T\'edtulo</th>\
+                                        <th>Artista</th>\
+                                        <th>Duraci\'f3n</th>\
+                                        <th>Afinaci\'f3n</th>\
+                                    </tr>\
+                                </thead>\
+                                <tbody>`;\
+                    \
+                    setlistSongs.forEach((song, index) => \{\
+                        if (!song) return;\
+                        printHtml += `\
+                            <tr>\
+                                <td>$\{index + 1\}</td>\
+                                <td>$\{getStatusDot(song.status)\}</td>\
+                                <td>$\{song.title\}</td>\
+                                <td>$\{song.artist\}</td>\
+                                <td>$\{song.duration\}</td>\
+                                <td>$\{song.tuning\}</td>\
+                            </tr>`;\
+                    \});\
+\
+                    printHtml += `\
+                                </tbody>\
+                            </table>\
+                            <div class="print-button-container no-print">\
+                                <button class="print-button" onclick="window.print()">Imprimir Setlist</button>\
+                            </div>\
+                        </body>\
+                        </html>\
+                    `;\
+\
+                    const printWindow = window.open('', '_blank');\
+                    printWindow.document.open();\
+                    printWindow.document.write(printHtml);\
+                    printWindow.document.close();\
+                \}\
+            \});\
+            \
+            renderSongs();\
+        \});\
+    </script>\
+</body>\
+</html>\
+}
